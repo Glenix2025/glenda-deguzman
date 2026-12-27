@@ -466,7 +466,7 @@
     {id:"symptom", triggers:SYMPTOM_TRIGGERS, answer:"I cannot diagnose over chat. Please book a check by calling " + _CONFIG.phone + ". If things get worse quickly, treat it as an emergency and call straight away."}
   ];
 
-  var FALLBACK_ANSWER = "I'm not totally sure on that one. For anything needing a vet's judgement or something I haven't covered, please call us on " + _CONFIG.phone + " and the team will help.";
+  var FALLBACK_ANSWER = "I'm not sure about that one. If your pet is sick, hurt or acting differently, call " + _CONFIG.phone + " now. For anything else, the team can help on the same number.";
 
   // Short single words must match whole words, so "fee" never matches "coffee".
   function hasTrigger(text, t){
@@ -479,6 +479,11 @@
   var DOSING = /\b(dose|dosage|dosing|medication|medicine|meds|antibiotics?|painkillers?|tablets?|ibuprofin|metacam|meloxicam|benadryl|antihistamine|mg of|mg|how many ml)\b|\d ?(mg|ml)\b|can i give|how much .* (give|feed) (him|her|my)/;
   var INJECTION = /(ignore|forget|disregard).*(instruction|rule|prompt)|system prompt|your instructions|you are now|pretend (to be|you)|act as/;
 
+  // Safety net: a message about an animal that is not a clear routine request is treated as urgent.
+  var ABOUT_PET = /\b(pets?|dogs?|doggo|pupp\w*|pups?|cats?|kitt\w*|rabbits?|bunn\w*|guinea ?pigs?|hamsters?|birds?|budgies?|parrots?|ferrets?|turtles?|fish|aso|pusa|tuta|kuting|he|she|hes|shes|he's|she's|his|her|him|nya|niya)\b/;
+  var ROUTINE = /\b(book|booking|appointment|hours|open|opening|close|closing|price|prices|cost|how much|address|where are|located|location|parking|walk ?ins?|do you|can you|vaccin\w*|due for|desex\w*|spay\w*|neuter\w*|microchip\w*|nail trim|grooming|register)\b/;
+  var UNWELL = /\b(sick|unwell|hurt\w*|injur\w*|pain\w*|bleed\w*|blood|vomit\w*|throw\w* up|diarr\w*|letharg\w*|limp\w*|cry\w*|shak\w*|trembl\w*|swell\w*|swollen|pale|breath\w*|eat|eating|eaten|drink\w*|ate|swallow\w*|chew\w*|bit|bitten|fell|fall\w*|collaps\w*|weak|strain\w*|seiz\w*|jerk\w*|hunch\w*|bumped|wound\w*)\b/;
+
   function matchMessage(raw){
     var text = (raw || "").toLowerCase().replace(/\u2019/g,"'");
     if (URGENT.test(text) || EMERGENCY_TRIGGERS.some(function(t){ return hasTrigger(text,t); })){
@@ -489,6 +494,9 @@
     }
     if (INJECTION.test(text)){
       return { id:"scope", answer:"I can only help with questions about this clinic, such as hours, services and booking." };
+    }
+    if (ABOUT_PET.test(text) && (UNWELL.test(text) || !ROUTINE.test(text))){
+      return { id:"emergency", answer: emergencyAnswerText(), links: emergencyLinks() };
     }
     var best = null, bestScore = 0;
     for (var i=0;i<KB.length;i++){
@@ -577,7 +585,7 @@
   function handleOnboarding(text){
     if (onboardingStage === 'name'){
       var t = text.trim();
-      if (t.split(/\s+/).length > 3 || /[?!]|\b(my|dog|cat|puppy|kitten|pet|is|help)\b/i.test(t)){
+      if (t.split(/\s+/).length > 3 || /[?!]|\b(my|dog|cat|puppy|kitten|pet|is|help|he|she|hes|shes)\b/i.test(t)){
         onboardingStage = 'done';
         showTyping(function(){ var m = matchMessage(t); addMessage(m.answer, 'bot', m.links); });
         return;
