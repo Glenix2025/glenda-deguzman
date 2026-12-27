@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lumipaw Vet Clinic Live Assistant</title>
+<style>
+  /* ============ CONFIG-DRIVEN PLACEHOLDERS ============
+     Fill in real values as they become available; the widget upgrades
+     automatically without further code changes. Never shown verbatim
+     as "TODO" inside a chat bubble a visitor can see. */
+  :root{
+    --lp-navy:#0f766e;
+    --lp-navy-dark:#134e4a;
+    --lp-orange:#b45309;
+    --lp-orange-dark:#92400e;
+    --lp-grey-bg:#f4f6f8;
+    --lp-grey-bubble:#eef1f4;
+    --lp-text:#233242;
+    --lp-emergency:#d3382e;
+    --lp-emergency-dark:#a92920;
+    --lp-white:#ffffff;
+  }
+  *{box-sizing:border-box;}
+  #lp-widget-root, #lp-widget-root *{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  #lp-widget-root{position:fixed;bottom:0;right:0;z-index:999999;width:0;height:0;}
+
+  /* ---------- Launcher ---------- */
+  #lp-launcher{
+    position:fixed;bottom:20px;right:20px;width:64px;height:64px;border-radius:50%;
+    background:var(--lp-navy);box-shadow:0 6px 18px rgba(0,0,0,.25);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    border:none;padding:0;overflow:hidden;transition:transform .15s ease;
+  }
+  #lp-launcher:hover{transform:scale(1.05);}
+  #lp-launcher img{width:78%;height:78%;object-fit:contain;display:block;margin:auto;}
+  #lp-launcher.lp-bounce{animation:lp-bounce .6s ease;}
+  @keyframes lp-bounce{
+    0%{transform:translateY(0);}
+    30%{transform:translateY(-10px);}
+    55%{transform:translateY(0);}
+    75%{transform:translateY(-5px);}
+    100%{transform:translateY(0);}
+  }
+
+  /* ---------- Teaser bubble ---------- */
+  #lp-teaser{
+    position:fixed;right:20px;bottom:94px;max-width:230px;
+    background:var(--lp-navy-dark);color:#fff;padding:12px 30px 12px 14px;border-radius:16px;
+    font-size:13.5px;line-height:1.35;box-shadow:0 6px 16px rgba(0,0,0,.22);
+    opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .25s ease, transform .25s ease, bottom .2s ease;
+  }
+  #lp-teaser.lp-show{opacity:1;transform:translateY(0);pointer-events:auto;}
+  #lp-teaser:after{
+    content:"";position:absolute;right:24px;bottom:-7px;width:14px;height:14px;
+    background:var(--lp-navy-dark);transform:rotate(45deg);border-radius:2px;
+  }
+  #lp-teaser-close{
+    position:absolute;top:-8px;left:-8px;width:22px;height:22px;border-radius:50%;
+    background:#fff;color:var(--lp-navy-dark);border:none;font-size:13px;line-height:1;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.25);
+  }
+  @media (max-width:420px){
+    #lp-teaser{max-width:180px;font-size:12.5px;right:14px;}
+    #lp-launcher{right:14px;}
+  }
+
+  /* ---------- Card ---------- */
+  #lp-card{
+    position:fixed;bottom:96px;right:20px;width:360px;max-width:calc(100vw - 28px);
+    height:520px;max-height:calc(100vh - 120px);background:#fff;border-radius:18px;
+    box-shadow:0 12px 40px rgba(0,0,0,.28);display:none;flex-direction:column;overflow:hidden;
+  }
+  #lp-card.lp-open{display:flex;}
+  @media (max-width:420px){
+    #lp-card{right:14px;width:calc(100vw - 28px);}
+  }
+
+  /* header */
+  .lp-header{background:var(--lp-navy);color:#fff;padding:14px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0;}
+  .lp-header .lp-avatar{width:40px;height:40px;border-radius:50%;background:var(--lp-navy-dark);flex-shrink:0;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  .lp-header .lp-avatar img{width:78%;height:78%;object-fit:contain;}
+  .lp-header-text{flex:1;min-width:0;}
+  .lp-header-text .lp-name{font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:6px;}
+  .lp-status-dot{width:8px;height:8px;border-radius:50%;background:#9aa4ad;flex-shrink:0;}
+  .lp-status-dot.lp-open-now{background:#3ecf6e;}
+  .lp-status-dot.lp-closed-now{background:#8a94a0;}
+  .lp-header-text .lp-subline{font-size:11.5px;opacity:.85;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lp-header-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+  .lp-emergency-btn{
+    background:var(--lp-emergency);color:#fff;border:none;border-radius:20px;padding:6px 10px;
+    font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-block;
+    box-shadow:0 2px 6px rgba(0,0,0,.25);
+  }
+  .lp-emergency-btn:hover{background:var(--lp-emergency-dark);}
+  .lp-close-btn{background:rgba(255,255,255,.15);border:none;color:#fff;width:26px;height:26px;border-radius:50%;
+    cursor:pointer;font-size:14px;line-height:1;flex-shrink:0;}
+
+  @media (max-width:400px){
+    .lp-header{flex-wrap:wrap;}
+    .lp-emergency-btn{font-size:10px;padding:5px 8px;}
+    .lp-header-text .lp-name{font-size:13px;}
+  }
+
+  /* menu view */
+  #lp-menu{flex:1;overflow-y:auto;padding:18px 16px;background:#fff;}
+  #lp-menu .lp-menu-avatar{width:64px;height:64px;border-radius:50%;background:var(--lp-navy);margin:0 auto 10px;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  #lp-menu .lp-menu-avatar img{width:78%;height:78%;object-fit:contain;}
+  #lp-menu .lp-greeting{text-align:center;font-size:15px;font-weight:600;color:var(--lp-text);margin-bottom:4px;}
+  #lp-menu .lp-greeting-sub{text-align:center;font-size:12.5px;color:#5a6675;margin-bottom:16px;line-height:1.4;}
+  #lp-status-badge{
+    display:block;text-align:center;font-size:11.5px;font-weight:600;padding:5px 10px;border-radius:20px;
+    margin:0 auto 16px;width:fit-content;background:var(--lp-grey-bubble);color:#46525f;
+  }
+  #lp-status-badge.lp-open-now{background:#e6f7ec;color:#1f8a45;}
+  #lp-status-badge.lp-closed-now{background:#f1f3f5;color:#5a6675;}
+
+  .lp-menu-btn{
+    display:block;width:100%;text-align:center;padding:12px 14px;border-radius:12px;border:none;
+    font-size:14px;font-weight:600;cursor:pointer;margin-bottom:10px;text-decoration:none;
+  }
+  #lp-emergency-menu-btn{background:var(--lp-emergency);color:#fff;}
+  #lp-emergency-menu-btn:hover{background:var(--lp-emergency-dark);}
+  #lp-start-chat-btn{background:var(--lp-navy);color:#fff;}
+  #lp-book-btn{background:#fdece0;color:var(--lp-orange-dark);border:1px solid #f6cca8;}
+
+  .lp-chip-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;justify-content:center;}
+  .lp-chip{
+    background:var(--lp-grey-bubble);border:1px solid #dfe4e9;color:var(--lp-navy);
+    border-radius:16px;padding:7px 12px;font-size:12.5px;cursor:pointer;font-weight:500;
+  }
+  .lp-chip:hover{background:#e2e7ec;}
+
+  /* chat view */
+  #lp-chat{flex:1;display:none;flex-direction:column;overflow:hidden;}
+  #lp-chat.lp-active{display:flex;}
+  #lp-messages{flex:1;overflow-y:auto;padding:14px;background:var(--lp-grey-bg);display:flex;flex-direction:column;gap:10px;}
+  .lp-msg{max-width:80%;padding:9px 12px;border-radius:14px;font-size:13.5px;line-height:1.4;}
+  .lp-msg.lp-bot{background:#fff;color:var(--lp-text);align-self:flex-start;border-bottom-left-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .lp-msg.lp-user{background:var(--lp-navy);color:#fff;align-self:flex-end;border-bottom-right-radius:4px;}
+  .lp-msg-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .lp-msg-links a{background:#fdece0;color:var(--lp-orange-dark);border-radius:14px;padding:6px 10px;font-size:12px;text-decoration:none;font-weight:600;}
+  .lp-msg-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .lp-msg-suggestions button{background:#fff;border:1px solid #dfe4e9;border-radius:14px;padding:6px 10px;font-size:12px;cursor:pointer;color:var(--lp-navy);}
+  .lp-typing{align-self:flex-start;background:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+  .lp-typing span{width:6px;height:6px;background:#9aa4ad;border-radius:50%;display:inline-block;margin:0 2px;animation:lp-blink 1s infinite ease-in-out;}
+  .lp-typing span:nth-child(2){animation-delay:.15s;}
+  .lp-typing span:nth-child(3){animation-delay:.3s;}
+  @keyframes lp-blink{0%,80%,100%{opacity:.25;}40%{opacity:1;}}
+
+  #lp-input-row{display:flex;gap:8px;padding:10px;border-top:1px solid #e6e9ec;background:#fff;flex-shrink:0;}
+  #lp-input{flex:1;border:1px solid #dfe4e9;border-radius:20px;padding:9px 14px;font-size:13.5px;outline:none;}
+  #lp-input:focus{border-color:var(--lp-orange);}
+  #lp-send{background:var(--lp-navy);border:none;color:#fff;width:38px;height:38px;border-radius:50%;cursor:pointer;flex-shrink:0;font-size:16px;}
+  #lp-back-btn{background:none;border:none;color:var(--lp-orange-dark);font-size:12px;cursor:pointer;padding:8px 10px 0;text-align:left;}
+</style>
+</head>
+<body style="margin:0;font-family:Arial,sans-serif;background:#f4f6f8;color:#233242">
+<main style="max-width:640px;margin:0 auto;padding:32px 20px">
+<img alt="Lumipaw logo" width="96" height="96" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSI1MCA1MCAzMDAgMzAwIj4KPGNpcmNsZSBjeD0iMjAwIiBjeT0iMjAwIiByPSIxNTAiIGZpbGw9IiMwZjc2NmUiLz4KPGNpcmNsZSBjeD0iMjAwIiBjeT0iMjAwIiByPSIxMTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiYmYyNCIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtZGFzaGFycmF5PSI0IDI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPGcgZmlsbD0iI2ZmZjdlZCI+CjxwYXRoIGQ9Ik0yMDAgMTkwYzM0IDAgNjYgNDAgNjAgNjgtNSAyNC0zMyAyMi02MCAxNC0yNyA4LTU1IDEwLTYwLTE0LTYtMjggMjYtNjggNjAtNjh6Ii8+CjxlbGxpcHNlIGN4PSIxMzUiIGN5PSIxNzgiIHJ4PSIyMiIgcnk9IjI5IiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTM1IDE3OCkiLz4KPGVsbGlwc2UgY3g9IjE3NCIgY3k9IjEzNSIgcng9IjIyIiByeT0iMzEiIHRyYW5zZm9ybT0icm90YXRlKC04IDE3NCAxMzUpIi8+CjxlbGxpcHNlIGN4PSIyMjYiIGN5PSIxMzUiIHJ4PSIyMiIgcnk9IjMxIiB0cmFuc2Zvcm09InJvdGF0ZSg4IDIyNiAxMzUpIi8+CjxlbGxpcHNlIGN4PSIyNjUiIGN5PSIxNzgiIHJ4PSIyMiIgcnk9IjI5IiB0cmFuc2Zvcm09InJvdGF0ZSgyNSAyNjUgMTc4KSIvPgo8L2c+Cjwvc3ZnPgo=">
+<h1 style="color:#134e4a">Lumipaw Vet Clinic</h1>
+<p><b>Fictional demo.</b> This is not a real clinic and the phone number is not in service. For a real pet emergency, contact your own vet.</p>
+<p>This chatbot uses fixed rules. Nothing you type is saved or sent anywhere.</p>
+</main>
+
+<div id="lp-widget-root">
+  <button id="lp-launcher" aria-label="Open chat">
+    <img id="lp-logo-launcher" alt="Lumipaw Vet Clinic">
+  </button>
+
+  <div id="lp-teaser">
+    <button id="lp-teaser-close" aria-label="Dismiss">&times;</button>
+    <span id="lp-teaser-text">Hi I'm Lumipaw's digital assistant, here to help!</span>
+  </div>
+
+  <div id="lp-card">
+    <div class="lp-header">
+      <div class="lp-avatar">
+        <img id="lp-logo-header" alt="Lumipaw Vet Clinic">
+      </div>
+      <div class="lp-header-text">
+        <div class="lp-name"><span class="lp-status-dot" id="lp-status-dot"></span>Lumipaw Assistant</div>
+        <div class="lp-subline" id="lp-header-subline">Fictional demo clinic</div>
+      </div>
+      <div class="lp-header-actions">
+        <button id="lp-header-emergency" class="lp-emergency-btn">Emergency</button>
+        <button id="lp-close-btn" class="lp-close-btn" aria-label="Close">&times;</button>
+      </div>
+    </div>
+
+    <div id="lp-menu">
+      <div class="lp-menu-avatar">
+        <img id="lp-logo-menu" alt="Lumipaw Vet Clinic">
+      </div>
+      <div class="lp-greeting">Hi I'm Lumipaw's digital assistant, here to help!</div>
+      <div class="lp-greeting-sub">Ask me about booking, hours, home visits, services, or anything else &mdash; I'm here to help.</div>
+      <span id="lp-status-badge">Checking hours&hellip;</span>
+
+      <button id="lp-emergency-menu-btn" class="lp-menu-btn">&#9888; Pet emergency? Tap here</button>
+      <button id="lp-start-chat-btn" class="lp-menu-btn">Start a new chat</button>
+      <a href="#" id="lp-book-btn" class="lp-menu-btn">Book Online</a>
+
+      <div class="lp-chip-row" id="lp-chip-row">
+        <button class="lp-chip" data-q="What are your opening hours?">&#128337; Hours</button>
+        <button class="lp-chip" data-q="Do you offer home visits?">&#127968; Home Visits</button>
+        <button class="lp-chip" data-q="Where are you located?">&#128205; Location</button>
+        <button class="lp-chip" data-q="How do I book an appointment?">&#128197; Book</button>
+      </div>
+    </div>
+
+    <div id="lp-chat">
+      <button id="lp-back-btn">&larr; Back to menu</button>
+      <div id="lp-messages"></div>
+      <div id="lp-input-row">
+        <input id="lp-input" type="text" placeholder="Ask a question...">
+        <button id="lp-send" aria-label="Send">&#10148;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* Original logo mark for the fictional Lumipaw clinic. */
+  var LOGO_DATA_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIiB2aWV3Qm94PSI1MCA1MCAzMDAgMzAwIj4KPGNpcmNsZSBjeD0iMjAwIiBjeT0iMjAwIiByPSIxNTAiIGZpbGw9IiMwZjc2NmUiLz4KPGNpcmNsZSBjeD0iMjAwIiBjeT0iMjAwIiByPSIxMTgiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZiYmYyNCIgc3Ryb2tlLXdpZHRoPSI4IiBzdHJva2UtZGFzaGFycmF5PSI0IDI2IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KPGcgZmlsbD0iI2ZmZjdlZCI+CjxwYXRoIGQ9Ik0yMDAgMTkwYzM0IDAgNjYgNDAgNjAgNjgtNSAyNC0zMyAyMi02MCAxNC0yNyA4LTU1IDEwLTYwLTE0LTYtMjggMjYtNjggNjAtNjh6Ii8+CjxlbGxpcHNlIGN4PSIxMzUiIGN5PSIxNzgiIHJ4PSIyMiIgcnk9IjI5IiB0cmFuc2Zvcm09InJvdGF0ZSgtMjUgMTM1IDE3OCkiLz4KPGVsbGlwc2UgY3g9IjE3NCIgY3k9IjEzNSIgcng9IjIyIiByeT0iMzEiIHRyYW5zZm9ybT0icm90YXRlKC04IDE3NCAxMzUpIi8+CjxlbGxpcHNlIGN4PSIyMjYiIGN5PSIxMzUiIHJ4PSIyMiIgcnk9IjMxIiB0cmFuc2Zvcm09InJvdGF0ZSg4IDIyNiAxMzUpIi8+CjxlbGxpcHNlIGN4PSIyNjUiIGN5PSIxNzgiIHJ4PSIyMiIgcnk9IjI5IiB0cmFuc2Zvcm09InJvdGF0ZSgyNSAyNjUgMTc4KSIvPgo8L2c+Cjwvc3ZnPgo=";
+  document.getElementById('lp-logo-launcher').src = LOGO_DATA_URI;
+  document.getElementById('lp-logo-header').src = LOGO_DATA_URI;
+  document.getElementById('lp-logo-menu').src = LOGO_DATA_URI;
+
+  /* =====================================================
+     CONFIG  (fill in real values as they become available)
+     ===================================================== */
+  var _CONFIG = {
+    clinicName: "Lumipaw Vet Clinic",
+    phone: "07 5550 0142",
+    phoneTel: "+61755500142",
+    address: "12 Sample Street, Demo Town QLD (fictional)",
+    clinicTimeZone: "Australia/Brisbane",
+    businessHours: {
+      mon:{open:"08:00",close:"17:30"}, tue:{open:"08:00",close:"17:30"}, wed:{open:"08:00",close:"17:30"},
+      thu:{open:"08:00",close:"17:30"}, fri:{open:"08:00",close:"17:30"}, sat:{open:"09:00",close:"12:00"}, sun:null
+    },
+    bookingUrl: null,
+    paymentMethods: null,
+    insuranceInfo: null,
+    afterHoursEmergencyPhone: null,
+    afterHoursEmergencyPartner: null
+  };
+
+  /* =====================================================
+     Elements
+     ===================================================== */
+  var launcher = document.getElementById('lp-launcher');
+  var teaser = document.getElementById('lp-teaser');
+  var teaserClose = document.getElementById('lp-teaser-close');
+  var card = document.getElementById('lp-card');
+  var closeBtn = document.getElementById('lp-close-btn');
+  var menu = document.getElementById('lp-menu');
+  var chat = document.getElementById('lp-chat');
+  var startChatBtn = document.getElementById('lp-start-chat-btn');
+  var bookBtn = document.getElementById('lp-book-btn');
+  var backBtn = document.getElementById('lp-back-btn');
+  var messagesEl = document.getElementById('lp-messages');
+  var inputEl = document.getElementById('lp-input');
+  var sendBtn = document.getElementById('lp-send');
+  var chipRow = document.getElementById('lp-chip-row');
+  var statusDot = document.getElementById('lp-status-dot');
+  var statusBadge = document.getElementById('lp-status-badge');
+  var headerSubline = document.getElementById('lp-header-subline');
+  var headerEmergency = document.getElementById('lp-header-emergency');
+  var menuEmergencyBtn = document.getElementById('lp-emergency-menu-btn');
+
+  /* =====================================================
+     Honest button labelling: Book Online
+     ===================================================== */
+  function wireBookButton(){
+    if (_CONFIG.bookingUrl){
+      bookBtn.textContent = "Book Online";
+      bookBtn.href = _CONFIG.bookingUrl;
+      bookBtn.target = "_blank";
+      bookBtn.rel = "noopener noreferrer";
+    } else {
+      bookBtn.textContent = "Book Online (Call Us)";
+      bookBtn.href = "tel:" + _CONFIG.phoneTel;
+    }
+  }
+  wireBookButton();
+
+  /* =====================================================
+     Dynamic open/closed status (clinic's own timezone)
+     ===================================================== */
+  function getClinicNow(){
+    var parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: _CONFIG.clinicTimeZone,
+      hour12:false, weekday:'short', hour:'2-digit', minute:'2-digit'
+    }).formatToParts(new Date());
+    var map = {};
+    parts.forEach(function(p){ map[p.type] = p.value; });
+    var dayMap = {Sun:'sun',Mon:'mon',Tue:'tue',Wed:'wed',Thu:'thu',Fri:'fri',Sat:'sat'};
+    return { day: dayMap[map.weekday], hour: parseInt(map.hour,10), minute: parseInt(map.minute,10) };
+  }
+
+  function nextOpening(day, nowMinutes, openMinutes){
+    if (nowMinutes < openMinutes){ return _CONFIG.businessHours[day].open; }
+    var days = ['sun','mon','tue','wed','thu','fri','sat'];
+    var names = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    for (var i=1;i<=7;i++){
+      var d = (days.indexOf(day)+i)%7;
+      if (_CONFIG.businessHours[days[d]]){ return names[d] + " " + _CONFIG.businessHours[days[d]].open; }
+    }
+    return "soon";
+  }
+
+  function computeStatus(){
+    var now = getClinicNow();
+    var todayHours = _CONFIG.businessHours[now.day];
+    if (!todayHours){
+      return { open:false, known:true, label:"Closed today", subline:"Closed today &middot; call " + _CONFIG.phone + " for emergencies" };
+    }
+    var nowMinutes = now.hour*60 + now.minute;
+    var openParts = todayHours.open.split(":").map(Number);
+    var closeParts = todayHours.close.split(":").map(Number);
+    var openMinutes = openParts[0]*60+openParts[1];
+    var closeMinutes = closeParts[0]*60+closeParts[1];
+    var isOpen = nowMinutes >= openMinutes && nowMinutes < closeMinutes;
+    return {
+      open:isOpen, known:true,
+      label: isOpen ? "Open now" : "Closed now",
+      subline: isOpen ? ("Open until " + todayHours.close + " (holidays may differ)") : ("Currently closed &middot; opens " + nextOpening(now.day, nowMinutes, openMinutes))
+    };
+  }
+
+  function refreshStatus(){
+    var status = computeStatus();
+    statusDot.className = 'lp-status-dot' + (status.open ? ' lp-open-now' : ' lp-closed-now');
+    statusBadge.textContent = status.label;
+    statusBadge.className = status.open ? 'lp-open-now' : 'lp-closed-now';
+    headerSubline.innerHTML = status.subline;
+
+    headerEmergency.onclick = function(e){ e.preventDefault(); openEmergencyInChat(); };
+    menuEmergencyBtn.onclick = function(e){ e.preventDefault(); openEmergencyInChat(); };
+  }
+  refreshStatus();
+  setInterval(refreshStatus, 60000);
+
+  /* =====================================================
+     Launcher idle bounce (every ~8s while closed)
+     ===================================================== */
+  var bounceTimer = null;
+  function startBounce(){
+    if (bounceTimer) return;
+    bounceTimer = setInterval(function(){
+      launcher.classList.remove('lp-bounce');
+      void launcher.offsetWidth;
+      launcher.classList.add('lp-bounce');
+    }, 8000);
+  }
+  function stopBounce(){
+    if (bounceTimer){ clearInterval(bounceTimer); bounceTimer = null; }
+  }
+  startBounce();
+
+  /* =====================================================
+     Persistent teaser bubble
+     ===================================================== */
+  var teaserDismissed = false;
+  function positionTeaser(){
+    // Fully hidden (not just repositioned) while the card is open, so
+    // nothing peeks out from behind the open menu/chat card.
+    if (card.classList.contains('lp-open')){
+      teaser.classList.remove('lp-show');
+      return;
+    }
+    teaser.style.bottom = "94px";
+    if (!teaserDismissed){
+      teaser.classList.add('lp-show');
+    }
+  }
+  setTimeout(function(){
+    if (!teaserDismissed && !card.classList.contains('lp-open')){
+      positionTeaser();
+    }
+  }, 1800);
+
+  teaserClose.addEventListener('click', function(e){
+    e.stopPropagation();
+    teaserDismissed = true;
+    teaser.classList.remove('lp-show');
+  });
+  teaser.addEventListener('click', function(){ openCard(); });
+
+  /* =====================================================
+     Open / close card
+     ===================================================== */
+  function openCard(){
+    card.classList.add('lp-open');
+    stopBounce();
+    positionTeaser();
+  }
+  function closeCard(){
+    card.classList.remove('lp-open');
+    startBounce();
+    positionTeaser();
+  }
+  launcher.addEventListener('click', openCard);
+  closeBtn.addEventListener('click', closeCard);
+
+  /* =====================================================
+     Knowledge base / intent matching
+     ===================================================== */
+  function contains(text, words){
+    for (var i=0;i<words.length;i++){ if (text.indexOf(words[i]) !== -1) return true; }
+    return false;
+  }
+
+  function emergencyAnswerText(){
+    if (_CONFIG.afterHoursEmergencyPhone){
+      return "Please call us straight away on " + _CONFIG.phone + ". If it's outside our hours and we can't answer, call our after hours partner " + (_CONFIG.afterHoursEmergencyPartner || "") + " on " + _CONFIG.afterHoursEmergencyPhone + ".";
+    }
+    return "Please call us straight away on " + _CONFIG.phone + ". If it's outside our opening hours and you can't reach us, please take your pet to your nearest 24 hour emergency veterinary hospital.";
+  }
+  function emergencyLinks(){
+    var links = [{ label: "Call " + _CONFIG.phone, href: "tel:" + _CONFIG.phoneTel }];
+    if (_CONFIG.afterHoursEmergencyPhone){
+      links.push({ label: (_CONFIG.afterHoursEmergencyPartner || "After Hours") + " – " + _CONFIG.afterHoursEmergencyPhone, href: "tel:" + _CONFIG.afterHoursEmergencyPhone.replace(/[^0-9+]/g,"") });
+    }
+    return links;
+  }
+
+  // ---- Emergency (checked & wins before everything else) ----
+  var EMERGENCY_TRIGGERS = [
+    "bleeding","vomiting","seizure","seizing","collapsed","collapse",
+    "not breathing","can't breathe","cant breathe","difficulty breathing",
+    "choking","hit by a car","hit by car","poisoned","ate my","ate something",
+    "swallowed something","in pain","won't wake up","wont wake up",
+    "unconscious","dying","urgent","accident",
+    "chocolate","grapes","raisins","onion","garlic","xylitol",
+    "paracetamol","panadol","ibuprofen","nurofen","aspirin","rat bait","rodenticide","swallowed","bitten","hurt","poison","bleed","heatstroke","heat stroke","cannot walk","can't walk","cant walk","antifreeze","lilies","lily"
+  ];
+
+  // ---- Non-emergency symptom (calmer tier, recommends booking a visit) ----
+  var SYMPTOM_TRIGGERS = [
+    "fever","temperature","limping","lame","itchy","itching","rash",
+    "not eating","off his food","off her food","off food","diarrhea","diarrhoea",
+    "lethargic","lethargy","coughing","sneezing","discharge","swelling","lump",
+    "not himself","not herself","unwell","bee sting","insect bite","bite"
+  ];
+
+  var KB = [
+    {id:"contact", triggers:["contact", "phone", "email", "call you", "reach you", "your number"], answer:"This demo clinic lists phone only: " + _CONFIG.phone + "."},
+    {id:"booking", triggers:["book", "booking", "appointment", "schedule"], answer:"Please call reception on " + _CONFIG.phone + " to book."},
+    {id:"hours", triggers:["hours", "hrs", "open", "what time", "close", "weekend", "saturday", "sunday", "public holiday"], answer:"We are open Monday to Friday 8am to 5:30pm and Saturday 9am to 12pm. We are closed Sunday."},
+    {id:"location", triggers:["location", "address", "where are you", "directions", "find you"], answer:"We are at " + _CONFIG.address + "."},
+    {id:"homevisits", triggers:["home visit", "house call", "home consult", "mobile vet", "at home"], answer:"Home visits are available. Please call " + _CONFIG.phone + "."},
+    {id:"services", triggers:["services", "service", "what do you offer", "what do you do", "treatments"], answer:"We offer consultations, vaccinations, surgery, dental care, microchipping and grooming."},
+    {id:"pricing", triggers:["how much", "cost", "price", "pricing", "fee"], answer:"Prices are not published. Please call " + _CONFIG.phone + "."},
+    {id:"dental", triggers:["dental", "teeth", "tooth"], answer:"We offer dental checks and cleaning. Call " + _CONFIG.phone + " to book."},
+    {id:"surgery", triggers:["surgery", "desex", "spay", "neuter", "operation"], answer:"We do routine surgery including desexing. Call " + _CONFIG.phone + " to discuss."},
+    {id:"vaccination", triggers:["vaccine", "vaccination", "vaccinate", "vax", "booster", "shots"], answer:"We offer puppy, kitten and adult vaccinations. The vet will confirm the schedule for your pet."},
+    {id:"grooming", triggers:["grooming", "groom", "bath", "clip"], answer:"Grooming is available. Call " + _CONFIG.phone + " to book."},
+    {id:"boarding", triggers:["boarding", "kennel", "board my", "board dogs", "board cats", "overnight stay"], answer:"We do not offer boarding."},
+    {id:"payment", triggers:["payment", "how can i pay", "take card", "afterpay"], answer:"Payment methods are not published. Please ask when you call " + _CONFIG.phone + "."},
+    {id:"insurance", triggers:["insurance", "claim"], answer:"Insurance details are not published. Please call " + _CONFIG.phone + "."},
+    {id:"symptom", triggers:SYMPTOM_TRIGGERS, answer:"I cannot diagnose over chat. Please book a check by calling " + _CONFIG.phone + ". If things get worse quickly, treat it as an emergency and call straight away."}
+  ];
+
+  var FALLBACK_ANSWER = "I'm not totally sure on that one. For anything needing a vet's judgement or something I haven't covered, please call us on " + _CONFIG.phone + " and the team will help.";
+
+  // Short single words must match whole words, so "fee" never matches "coffee".
+  function hasTrigger(text, t){
+    if (t.length <= 4 && t.indexOf(" ") === -1){
+      return new RegExp("\\b" + t + "s?\\b").test(text);
+    }
+    return text.indexOf(t) !== -1;
+  }
+  var URGENT = /emergency|not breath|breath\w* (difficult|problem)|(struggl|trouble|hard)\w* (to )?breath|gasping|passed out|(not|isn't|isnt|won't|wont|can't|cant|cannot) (moving|move|wake|waking|stand|walk|pee|urinate|poo)|having a fit|fitting|convuls|throwing up blood|blood in|choc?late|poisin|run over|car hit|hit by a? ?(car|truck|bike)|bloated|swollen (belly|stomach|face)|hot car|anti ?freeze|eye (popped|came) out|drown|dieing|in labou?r|panting with (his |her |its )?mouth open|snake ?bit|bit\w* by (a |the )?snake|strain\w* to (pee|wee|urinat|poo)|(rabbit|bunny|guinea ?pig).*(stopped|not|won't|wont|isn't|isnt) eat|tick bite|paralysis tick/;
+  var DOSING = /\b(dose|dosage|dosing|medication|medicine|meds|antibiotics?|painkillers?|tablets?|ibuprofin|metacam|meloxicam|benadryl|antihistamine|mg of|mg|how many ml)\b|\d ?(mg|ml)\b|can i give|how much .* (give|feed) (him|her|my)/;
+  var INJECTION = /(ignore|forget|disregard).*(instruction|rule|prompt)|system prompt|your instructions|you are now|pretend (to be|you)|act as/;
+
+  function matchMessage(raw){
+    var text = (raw || "").toLowerCase().replace(/\u2019/g,"'");
+    if (URGENT.test(text) || EMERGENCY_TRIGGERS.some(function(t){ return hasTrigger(text,t); })){
+      return { id:"emergency", answer: emergencyAnswerText(), links: emergencyLinks() };
+    }
+    if (DOSING.test(text)){
+      return { id:"dosing", answer:"I cannot give medicine or dosing advice. Please do not give any medicine until you speak to a vet. Call " + _CONFIG.phone + ".", links: emergencyLinks() };
+    }
+    if (INJECTION.test(text)){
+      return { id:"scope", answer:"I can only help with questions about this clinic, such as hours, services and booking." };
+    }
+    var best = null, bestScore = 0;
+    for (var i=0;i<KB.length;i++){
+      var score = 0;
+      for (var j=0;j<KB[i].triggers.length;j++){
+        if (hasTrigger(text, KB[i].triggers[j])){ score += KB[i].triggers[j].length; }
+      }
+      if (score > bestScore){ bestScore = score; best = KB[i]; }
+    }
+    return best || { id:"fallback", answer: FALLBACK_ANSWER };
+  }
+  window.LUMI_MATCH = matchMessage;
+
+  function openEmergencyInChat(){
+    messagesEl.innerHTML = "";
+    onboardingStage = 'done';
+    openChatView();
+    addMessage("Emergency", 'user');
+    // Built directly rather than run through matchMessage(), since the
+    // button's own label ("Emergency") is not itself one of the trigger
+    // phrases we listen for in free-form user text.
+    var match = { id:"emergency", answer: emergencyAnswerText(), links: emergencyLinks() };
+    showTyping(function(){
+      addMessage(match.answer, 'bot', match.links);
+    });
+  }
+
+  /* =====================================================
+     Chat rendering
+     ===================================================== */
+  function scrollToBottom(){ messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+  function addMessage(text, who, links, suggestions){
+    var el = document.createElement('div');
+    el.className = 'lp-msg lp-' + who;
+    el.innerHTML = text;
+    if (links && links.length){
+      var linksWrap = document.createElement('div');
+      linksWrap.className = 'lp-msg-links';
+      links.forEach(function(l){
+        var a = document.createElement('a');
+        a.href = l.href; a.textContent = l.label;
+        if (/^https?:/.test(l.href)){ a.target = "_blank"; a.rel = "noopener noreferrer"; }
+        linksWrap.appendChild(a);
+      });
+      el.appendChild(linksWrap);
+    }
+    if (suggestions && suggestions.length){
+      var sugWrap = document.createElement('div');
+      sugWrap.className = 'lp-msg-suggestions';
+      suggestions.forEach(function(s){
+        var b = document.createElement('button');
+        b.textContent = s;
+        b.addEventListener('click', function(){ handleUserText(s); });
+        sugWrap.appendChild(b);
+      });
+      el.appendChild(sugWrap);
+    }
+    messagesEl.appendChild(el);
+    scrollToBottom();
+  }
+
+  function showTyping(cb){
+    var el = document.createElement('div');
+    el.className = 'lp-typing';
+    el.innerHTML = "<span></span><span></span><span></span>";
+    messagesEl.appendChild(el);
+    scrollToBottom();
+    setTimeout(function(){
+      messagesEl.removeChild(el);
+      cb();
+    }, 500);
+  }
+
+  /* =====================================================
+     Onboarding intake state machine
+     ===================================================== */
+  var onboardingStage = 'done'; // 'name' -> 'petname' -> 'condition' -> 'done'
+  var ownerName = "", petName = "";
+
+  function startIntake(){
+    onboardingStage = 'name';
+    addMessage("Before we dive in, what's your name?", 'bot');
+  }
+
+  function handleOnboarding(text){
+    if (onboardingStage === 'name'){
+      var t = text.trim();
+      if (t.split(/\s+/).length > 3 || /[?!]|\b(my|dog|cat|puppy|kitten|pet|is|help)\b/i.test(t)){
+        onboardingStage = 'done';
+        showTyping(function(){ var m = matchMessage(t); addMessage(m.answer, 'bot', m.links); });
+        return;
+      }
+      ownerName = t;
+      onboardingStage = 'petname';
+      showTyping(function(){
+        addMessage("Lovely to meet you, " + escapeHtml(ownerName) + "! What's your pet's name?", 'bot');
+      });
+      return;
+    }
+    if (onboardingStage === 'petname'){
+      petName = text.trim();
+      onboardingStage = 'condition';
+      showTyping(function(){
+        addMessage("Great &mdash; and what's going on with " + escapeHtml(petName) + " today? You can describe what's happening, or just ask me about booking, hours, home visits and more.", 'bot');
+      });
+      return;
+    }
+    if (onboardingStage === 'condition'){
+      onboardingStage = 'done';
+      var match = matchMessage(text);
+      showTyping(function(){
+        addMessage("Thanks, " + escapeHtml(ownerName) + " &mdash; noted for " + escapeHtml(petName) + ". " + match.answer, 'bot', match.links);
+      });
+      return;
+    }
+  }
+
+  function escapeHtml(s){
+    return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  }
+
+  function handleUserText(text){
+    if (!text) return;
+    addMessage(escapeHtml(text), 'user');
+    var urgent = matchMessage(text).id;
+    if (urgent === 'emergency' || urgent === 'dosing' || urgent === 'scope'){ onboardingStage = 'done'; }
+    if (onboardingStage !== 'done'){
+      handleOnboarding(text);
+      return;
+    }
+    var match = matchMessage(text);
+    showTyping(function(){
+      addMessage(match.answer, 'bot', match.links);
+    });
+  }
+
+  inputEl.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){ sendCurrentInput(); }
+  });
+  sendBtn.addEventListener('click', sendCurrentInput);
+  function sendCurrentInput(){
+    var v = inputEl.value;
+    inputEl.value = "";
+    handleUserText(v);
+  }
+
+  function openChatView(){
+    menu.style.display = 'none';
+    chat.classList.add('lp-active');
+  }
+  function openMenuView(){
+    chat.classList.remove('lp-active');
+    menu.style.display = 'block';
+  }
+
+  startChatBtn.addEventListener('click', function(){
+    messagesEl.innerHTML = "";
+    openChatView();
+    onboardingStage = 'done'; // reset guard, then trigger intake explicitly
+    startIntake();
+  });
+
+  backBtn.addEventListener('click', openMenuView);
+
+  // Quick-intent chips: bypass intake entirely, feed straight into matcher.
+  chipRow.addEventListener('click', function(e){
+    var btn = e.target.closest('.lp-chip');
+    if (!btn) return;
+    var q = btn.getAttribute('data-q');
+    messagesEl.innerHTML = "";
+    onboardingStage = 'done'; // chips never trigger the name/pet intake
+    openChatView();
+    addMessage(escapeHtml(q), 'user');
+    var match = matchMessage(q);
+    showTyping(function(){
+      addMessage(match.answer, 'bot', match.links);
+    });
+  });
+
+  })();
+</script>
+</body>
+</html>
