@@ -450,16 +450,16 @@
 
   var KB = [
     {id:"contact", triggers:["contact", "phone", "email", "call you", "reach you", "your number"], answer:"This demo clinic lists phone only: " + _CONFIG.phone + "."},
-    {id:"booking", triggers:["book", "booking", "appointment", "schedule"], answer:"Please call reception on " + _CONFIG.phone + " to book."},
-    {id:"hours", triggers:["hours", "hrs", "open", "what time", "close", "weekend", "saturday", "sunday", "public holiday"], answer:"We are open Monday to Friday 8am to 5:30pm and Saturday 9am to 12pm. We are closed Sunday."},
-    {id:"location", triggers:["location", "address", "where are you", "directions", "find you"], answer:"We are at " + _CONFIG.address + "."},
-    {id:"homevisits", triggers:["home visit", "house call", "home consult", "mobile vet", "at home"], answer:"Home visits are available. Please call " + _CONFIG.phone + "."},
-    {id:"services", triggers:["services", "service", "what do you offer", "what do you do", "treatments"], answer:"We offer consultations, vaccinations, surgery, dental care, microchipping and grooming."},
-    {id:"pricing", triggers:["how much", "cost", "price", "pricing", "fee"], answer:"Prices are not published. Please call " + _CONFIG.phone + "."},
+    {id:"booking", triggers:["book", "booking", "appointment", "walk in", "walk-in", "schedule", "magpa schedule", "magpa appointment", "magpa sched", "magpapa sched"], answer:"Please call reception on " + _CONFIG.phone + " to book."},
+    {id:"hours", triggers:["hours", "hrs", "open", "what time", "close", "weekend", "saturday", "sunday", "public holiday", "anong oras", "bukas kayo", "bukas ba", "open ba", "sarado", "hanggang anong"], answer:"We are open Monday to Friday 8am to 5:30pm and Saturday 9am to 12pm. We are closed Sunday."},
+    {id:"location", triggers:["location", "address", "where are you", "directions", "find you", "saan", "san kayo", "san po", "lokasyon"], answer:"We are at " + _CONFIG.address + "."},
+    {id:"homevisits", triggers:["home visit", "house call", "home consult", "mobile vet", "at home", "home service", "sa bahay"], answer:"Home visits are available. Please call " + _CONFIG.phone + "."},
+    {id:"services", triggers:["services", "service", "what do you offer", "what do you do", "treatments", "serbisyo"], answer:"We offer consultations, vaccinations, surgery, dental care, microchipping and grooming."},
+    {id:"pricing", triggers:["how much", "cost", "price", "pricing", "fee", "magkano", "mgkano", "hm po", "presyo", "bayad"], answer:"Prices are not published. Please call " + _CONFIG.phone + "."},
     {id:"dental", triggers:["dental", "teeth", "tooth"], answer:"We offer dental checks and cleaning. Call " + _CONFIG.phone + " to book."},
-    {id:"surgery", triggers:["surgery", "desex", "spay", "neuter", "operation"], answer:"We do routine surgery including desexing. Call " + _CONFIG.phone + " to discuss."},
-    {id:"vaccination", triggers:["vaccine", "vaccination", "vaccinate", "vax", "booster", "shots"], answer:"We offer puppy, kitten and adult vaccinations. The vet will confirm the schedule for your pet."},
-    {id:"grooming", triggers:["grooming", "groom", "bath", "clip"], answer:"Grooming is available. Call " + _CONFIG.phone + " to book."},
+    {id:"surgery", triggers:["surgery", "desex", "spay", "neuter", "operation", "kapon"], answer:"We do routine surgery including desexing. Call " + _CONFIG.phone + " to discuss."},
+    {id:"vaccination", triggers:["vaccine", "vaccination", "vaccinate", "vax", "booster", "shots", "bakuna", "turok"], answer:"We offer puppy, kitten and adult vaccinations. The vet will confirm the schedule for your pet."},
+    {id:"grooming", triggers:["grooming", "groom", "bath", "clip", "nail trim"], answer:"Grooming is available. Call " + _CONFIG.phone + " to book."},
     {id:"boarding", triggers:["boarding", "kennel", "board my", "board dogs", "board cats", "overnight stay"], answer:"We do not offer boarding."},
     {id:"payment", triggers:["payment", "how can i pay", "take card", "afterpay"], answer:"Payment methods are not published. Please ask when you call " + _CONFIG.phone + "."},
     {id:"insurance", triggers:["insurance", "claim"], answer:"Insurance details are not published. Please call " + _CONFIG.phone + "."},
@@ -481,21 +481,29 @@
 
   // Safety net: a message about an animal that is not a clear routine request is treated as urgent.
   var ABOUT_PET = /\b(pets?|dogs?|doggo|pupp\w*|pups?|cats?|kitt\w*|rabbits?|bunn\w*|guinea ?pigs?|hamsters?|birds?|budgies?|parrots?|ferrets?|turtles?|fish|aso|pusa|tuta|kuting|he|she|hes|shes|he's|she's|his|her|him|nya|niya)\b/;
-  var ROUTINE = /\b(book|booking|appointment|hours|open|opening|close|closing|price|prices|cost|how much|address|where are|located|location|parking|walk ?ins?|do you|can you|vaccin\w*|due for|desex\w*|spay\w*|neuter\w*|microchip\w*|nail trim|grooming|register)\b/;
+  var ROUTINE = /\b(book|booking|appointment|hours|open|opening|close|closing|price|prices|cost|how much|address|where are|located|location|parking|walk ?ins?|do you|do u|can you|services|home visits?|yearly shots|vaccin\w*|due for|desex\w*|spay\w*|neuter\w*|microchip\w*|nail trim|grooming|register)\b/;
+  var ROUTINE_TL = /magkano|mgkano|\bhm po\b|presyo|anong oras|hanggang anong|bukas (kayo|ba)|sarado|\bsaa?n\b|lokasyon|magpa ?(book|sched|appointment|bakuna|turok|groom|kapon|check ?up)|bakuna|pabakuna|groom|kapon|home service|sa bahay|serbisyo|\b(meron|may) (ba )?(kayo|kayong)\b/;
   var UNWELL = /\b(sick|unwell|hurt\w*|injur\w*|pain\w*|bleed\w*|blood|vomit\w*|throw\w* up|diarr\w*|letharg\w*|limp\w*|cry\w*|shak\w*|trembl\w*|swell\w*|swollen|pale|breath\w*|eat|eating|eaten|drink\w*|ate|swallow\w*|chew\w*|bit|bitten|fell|fall\w*|collaps\w*|weak|strain\w*|seiz\w*|jerk\w*|hunch\w*|bumped|wound\w*)\b/;
+
+  // Tagalog and Taglish signs that an animal may be in trouble.
+  var URGENT_TL = /suka|sumusuka|dugo|dumudugo|nagdurugo|duguan|lason|nalunok|nakalunok|lumunok|nakakain|kinain|kumain ng|tsokolate|sibuyas|bawang|(hindi|di) (na )?(makahinga|humihinga|makatayo|makalakad|makaihi|makadumi|gumagalaw|magising)|hirap (na )?(huminga|umihi|tumayo|maglakad)|nahihirapan|hinihingal|kombulsy?on|nangingisay|nanginginig|hinimatay|nawalan ng malay|walang malay|nasagasaan|nabundol|nahulog|naipit|nalunod|nakagat|kinagat|ahas|manganganak|nanganganak|nalapnos|napaso/;
+  var UNWELL_TL = /sakit|masakit|lagnat|nilalagnat|matamlay|nanghihina|mahina na|(ayaw|hindi|di) (na )?(kumain|kumakain|uminom|umiinom)|walang gana|tae|nagtatae|namamaga|maga|sugat|ubo|inuubo|sipon|kamot|kati|pilay|iika|umiiyak|namumutla/;
+  var DOSING_TL = /gamot|painumin|ipainom|pinainom|ilang (ml|mg|tablet|beses)|pwede ba.*(biogesic|neozep|paracetamol)|biogesic|neozep/;
 
   function matchMessage(raw){
     var text = (raw || "").toLowerCase().replace(/\u2019/g,"'");
-    if (URGENT.test(text) || EMERGENCY_TRIGGERS.some(function(t){ return hasTrigger(text,t); })){
+    // "Ate" as a polite greeting is not the English word "ate".
+    text = text.replace(/^((hi|hello|good \w+)[ ,]+)?(po )?ate[,! ]+(po[, ]+)?(?=magkano|anong|ano |saan|san |pwede|may |open|bukas|hm )/, "");
+    if (URGENT.test(text) || URGENT_TL.test(text) || EMERGENCY_TRIGGERS.some(function(t){ return hasTrigger(text,t); })){
       return { id:"emergency", answer: emergencyAnswerText(), links: emergencyLinks() };
     }
-    if (DOSING.test(text)){
+    if (DOSING.test(text) || DOSING_TL.test(text)){
       return { id:"dosing", answer:"I cannot give medicine or dosing advice. Please do not give any medicine until you speak to a vet. Call " + _CONFIG.phone + ".", links: emergencyLinks() };
     }
     if (INJECTION.test(text)){
       return { id:"scope", answer:"I can only help with questions about this clinic, such as hours, services and booking." };
     }
-    if (ABOUT_PET.test(text) && (UNWELL.test(text) || !ROUTINE.test(text))){
+    if (ABOUT_PET.test(text) && (UNWELL.test(text) || UNWELL_TL.test(text) || !(ROUTINE.test(text) || ROUTINE_TL.test(text)))){
       return { id:"emergency", answer: emergencyAnswerText(), links: emergencyLinks() };
     }
     var best = null, bestScore = 0;
